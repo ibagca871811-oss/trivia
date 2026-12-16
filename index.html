@@ -69,6 +69,15 @@ tr.top1 td{font-weight:700;background:rgba(233,168,37,.12)}
 .qed .opr{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:center;margin-top:8px}
 .qed label.ck{display:flex;align-items:center;gap:6px;font-size:14px;white-space:nowrap}
 .qed input[type=radio]{width:22px;height:22px;accent-color:var(--grn)}
+.lead{display:grid;gap:10px}
+.lr{display:grid;grid-template-columns:44px minmax(0,1.2fr) minmax(0,2fr) auto;gap:14px;align-items:center;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:12px 16px;font-size:clamp(17px,2vw,22px)}
+.anim .lr{animation:rise .5s ease-out both}.anim .lr:nth-child(2){animation-delay:.08s}.anim .lr:nth-child(3){animation-delay:.16s}.anim .lr:nth-child(4){animation-delay:.24s}.anim .lr:nth-child(5){animation-delay:.32s}
+.lr.first{background:linear-gradient(90deg,rgba(233,168,37,.35),rgba(233,168,37,.08));border-color:#E9A825}
+.lp{font-family:"Plus Jakarta Sans",sans-serif;font-weight:800;font-size:1.3em;color:#F5C451;text-align:center}
+.ln{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lbar{height:12px;background:rgba(255,255,255,.1);border-radius:999px;overflow:hidden}.lbar i{display:block;height:100%;background:linear-gradient(90deg,#0B8FAA,#E9A825);border-radius:999px}
+.lk{font-size:.85em;color:#C9D4E6;white-space:nowrap}
+@media(max-width:600px){.lr{grid-template-columns:32px minmax(0,1fr) auto}.lbar{display:none}}
 .pod{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:end;margin:24px 0}
 .pod div{background:var(--navy2);border:1px solid #2A3B5C;border-radius:16px 16px 0 0;padding:16px;text-align:center}.anim .pod div{animation:rise .7s cubic-bezier(.2,1.3,.4,1) both}
 .pod div:nth-child(2){background:linear-gradient(180deg,#F5C451,#C9861A);color:var(--goldink);min-height:200px;border-color:#F7D98A}
@@ -271,8 +280,9 @@ function reveal(){
 }
 const NEXT = () => (H.quiz && H.quiz.pause >= 2 ? H.quiz.pause : 5);
 function next(){
-  if(!S || S.phase !== 'reveal') return;
-  H.advDone = S.game + ':' + S.qi;
+  if(!S) return;
+  if(S.phase === 'reveal'){H.advDone = S.game + ':' + S.qi; push({phase: 'board', boardAt: Date.now()}); fanfare(true); return}
+  if(S.phase !== 'board') return;
   const r = rnd(S.qi), last = S.qi + 1 >= H.res.qs.length;
   if(!last && rnd(S.qi + 1) === r){goQ(S.qi + 1); return}
   H.res.done = [...new Set([...(H.res.done || []), r])]; saveRes();
@@ -353,6 +363,15 @@ function screenHtml(){
       <p class="mut small" style="margin:14px 0 8px">Elige la ronda para empezar:</p>${roundBtns()}
       <ul class="names${names.length > 20 ? ' many' : ''}">${names.slice().reverse().map(n => `<li>${esc(n)}</li>`).join('')}</ul></div></div>`;
   }
+  if(S.phase === 'board'){
+    const all = ranking(), r = all.slice(0, 5), mx = Math.max(1, S.qi + 1);
+    const fast = Object.values(H.res.players).map(p => ({n: p.name, a: p.ans[S.qi]})).filter(x => x.a && x.a.c === H.res.key[S.qi]).sort((a, b) => a.a.ms - b.a.ms).slice(0, 3);
+    const lastQ = S.qi + 1 >= S.total, endR = !lastQ && rnd(S.qi + 1) !== rnd(S.qi);
+    return `<p class="mut" style="font-size:18px;margin:0">${qlab()}</p><h2 class="qtext" style="margin-bottom:16px">Así van las posiciones</h2>
+      <div class="lead">${r.map((x, i) => `<div class="lr${i === 0 ? ' first' : ''}"><span class="lp">${i + 1}</span><span class="ln">${esc(x.name)}</span><span class="lbar"><i style="width:${Math.round(x.ok / mx * 100)}%"></i></span><span class="lk">${x.ok} ${x.ok === 1 ? 'acierto' : 'aciertos'}</span></div>`).join('') || '<p class="mut">Aún no hay respuestas.</p>'}</div>
+      ${fast.length ? `<div class="panel"><strong>Más rápidos en esta pregunta:</strong> ${fast.map((x, i) => `${i + 1}. ${esc(x.n)} (${secs(x.a.ms)})`).join(' · ')}</div>` : `<div class="panel">Nadie acertó esta pregunta.</div>`}
+      <div class="row" style="margin-top:18px"><button class="red" data-act="next">${lastQ ? 'Ver el final' : endR ? 'Cerrar ronda ' + rnd(S.qi) : 'Siguiente pregunta'}</button></div>`;
+  }
   if(S.phase === 'round'){
     const r = ranking().slice(0, 5);
     const tb = H.showTable ? `<ol class="names" style="flex-direction:column;align-items:flex-start;list-style:decimal;padding-left:28px">${r.map(x => `<li style="font-size:20px">${esc(x.name)} · ${x.ok} ${x.ok === 1 ? 'acierto' : 'aciertos'}</li>`).join('')}</ol>` : '';
@@ -374,7 +393,7 @@ function screenHtml(){
       <h2 class="qtext">${esc(S.q.t)}</h2>${optsHtml(S.q, rev ? S.correct : null, rev ? S.counts : null)}
       ${fast}
       <div class="row" style="margin-top:20px">${rev
-        ? `<span class="mut">${S.qi + 1 >= S.total ? 'Final' : rnd(S.qi + 1) !== rnd(S.qi) ? 'Fin de la ronda' : 'Siguiente pregunta'} en <b id="nx">${NEXT()}</b> s</span><button class="alt" data-act="next">Pasar ya</button>`
+        ? `<span class="mut">Tabla de posiciones en <b id="nx">${NEXT()}</b> s</span><button class="alt" data-act="next">Pasar ya</button>`
         : `<span class="mut">${answeredNow()} de ${names.length} respondieron</span><button data-act="reveal">Mostrar respuesta</button>`}</div>`;
   }
   // fin
@@ -504,6 +523,8 @@ function renderPlayer(){
     h += `<p class="msg">Hola, ${esc(P.name)}. La trivia todavía no ha abierto. Deja esta página abierta.</p>`;
   } else if(S.phase === 'lobby'){
     h += `<p class="res">¡Listo, ${esc(P.name)}!</p><p class="msg">Ya estás adentro. Mira la pantalla y espera a que empiece.</p>`;
+  } else if(S.phase === 'board'){
+    h += `<p class="mut">${qlab()}</p><p class="res">¡Mira la pantalla!</p><p class="msg">Ahí están las posiciones. Prepárate para la siguiente pregunta.</p>`;
   } else if(S.phase === 'round'){
     h += `<p class="mut">Ronda ${S.round} de ${S.rounds}</p><p class="res">¡Terminó la ronda ${S.round}!</p><p class="msg">Mira la pantalla. Ya viene la ronda ${S.round + 1}.</p>`;
   } else if(S.phase === 'get'){

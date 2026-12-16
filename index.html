@@ -268,7 +268,7 @@ function reveal(){
   push({phase: 'reveal', correct: H.res.key[S.qi], counts, revAt: Date.now()});
   fanfare(true);
 }
-const NEXT = 5;
+const NEXT = () => (H.quiz && H.quiz.pause >= 2 ? H.quiz.pause : 5);
 function next(){
   if(!S || S.phase !== 'reveal') return;
   H.advDone = S.game + ':' + S.qi;
@@ -288,7 +288,7 @@ function getReady(i){
 }
 function tick(){
   if(S && S.phase === 'reveal'){
-    const left = Math.max(0, NEXT * 1000 - (Date.now() - (S.revAt || 0))), n = $('#nx');
+    const left = Math.max(0, NEXT() * 1000 - (Date.now() - (S.revAt || 0))), n = $('#nx');
     if(n) n.textContent = Math.ceil(left / 1000);
     if(left <= 0 && H.advDone !== S.game + ':' + S.qi) next();
     return;
@@ -373,7 +373,7 @@ function screenHtml(){
       <h2 class="qtext">${esc(S.q.t)}</h2>${optsHtml(S.q, rev ? S.correct : null, rev ? S.counts : null)}
       ${fast}
       <div class="row" style="margin-top:20px">${rev
-        ? `<span class="mut">${S.qi + 1 >= S.total ? 'Final' : rnd(S.qi + 1) !== rnd(S.qi) ? 'Fin de la ronda' : 'Siguiente pregunta'} en <b id="nx">${NEXT}</b> s</span><button class="alt" data-act="next">Pasar ya</button>`
+        ? `<span class="mut">${S.qi + 1 >= S.total ? 'Final' : rnd(S.qi + 1) !== rnd(S.qi) ? 'Fin de la ronda' : 'Siguiente pregunta'} en <b id="nx">${NEXT()}</b> s</span><button class="alt" data-act="next">Pasar ya</button>`
         : `<span class="mut">${answeredNow()} de ${names.length} respondieron</span><button data-act="reveal">Mostrar respuesta</button>`}</div>`;
   }
   // fin
@@ -396,7 +396,7 @@ function resultsHtml(){
 function editorHtml(){
   const q = H.quiz;
   return `<div class="panel"><label class="small" for="qt">Título de la trivia</label><input type="text" id="qt" data-f="title" value="${esc(q.title)}">
-    <div class="row" style="margin-top:10px"><label class="small" for="ql">Segundos por pregunta</label><input type="number" id="ql" data-f="limit" min="5" max="120" value="${q.limit}" style="width:110px"><label class="small" for="qper">Preguntas por ronda</label><input type="number" id="qper" data-f="per" min="1" max="20" value="${q.per || 4}" style="width:110px"></div>
+    <div class="row" style="margin-top:10px"><label class="small" for="ql">Segundos por pregunta</label><input type="number" id="ql" data-f="limit" min="5" max="120" value="${q.limit}" style="width:110px"><label class="small" for="qpa">Segundos para pasar a la siguiente</label><input type="number" id="qpa" data-f="pause" min="2" max="30" value="${q.pause || 5}" style="width:110px"><label class="small" for="qper">Preguntas por ronda</label><input type="number" id="qper" data-f="per" min="1" max="20" value="${q.per || 4}" style="width:110px"></div>
     <p class="mut small" style="margin:8px 0 0">${q.qs.length} preguntas = ${Math.ceil(q.qs.length / (q.per || 4))} rondas.</p></div>
     <p class="mut small">Marca la respuesta correcta en cada pregunta. Las preguntas que dicen “ejemplo” son para que pongas nombres y apellidos reales del equipo. Los cambios se guardan solos.</p>
     ${q.qs.map((x, i) => `<div class="qed" data-i="${i}"><div class="row"><strong>Pregunta ${i + 1}</strong><span class="sp" style="flex:1"></span>
@@ -439,6 +439,7 @@ app.addEventListener('input', e => {
   const el = e.target, f = el.dataset.f; if(!f) return;
   const qe = el.closest('.qed'), q = H.quiz;
   if(f === 'title'){q.title = el.value; $('#title').textContent = el.value || SAMPLE.title}
+  else if(f === 'pause'){const v = parseInt(el.value, 10); if(v >= 2 && v <= 30) q.pause = v; else return}
   else if(f === 'per'){const v = parseInt(el.value, 10); if(v >= 1 && v <= 20) q.per = v; else return}
   else if(f === 'limit'){const v = parseInt(el.value, 10); if(v >= 5 && v <= 120) q.limit = v; else return}
   else if(qe){const x = q.qs[+qe.dataset.i]; if(f === 't') x.t = el.value; else if(f === 'o') x.o[+el.dataset.j] = el.value; else if(f === 'c') x.c = +el.value}

@@ -106,7 +106,7 @@ const JOIN_URL = 'https://ibagca871811-oss.github.io/trivia/';
 const BASE = 'trivia-tesoreria-k7q2m9xw/';
 const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
 const L = ['A','B','C','D'];
-const SAMPLE = {title:'¿Qué tanto conoces Tesorería e Impuestos?', limit:10, per:4, qs:[
+const SAMPLE = {title:'¿Qué tanto conoces Tesorería e Impuestos?', limit:7, pause:5, per:4, v:2, qs:[
  {t:'¿Qué entidad recauda los impuestos nacionales en Colombia?', o:['DIAN','Superfinanciera','Banco de la República','Contraloría'], c:0},
  {t:'¿Cuál es la tarifa general del IVA en Colombia?', o:['16%','19%','21%','10%'], c:1},
  {t:'¿Cómo se le dice popularmente al GMF (gravamen a los movimientos financieros)?', o:['El 2x1000','El 4x1000','La retefuente','El ICA'], c:1},
@@ -459,7 +459,8 @@ function startHost(){
   H.quiz = clone(ls.get('tv-quiz', null) || SAMPLE);
   if(!Array.isArray(H.quiz.qs)) H.quiz.qs = [];
   H.quiz.qs.forEach(q => {if(!Array.isArray(q.o)) q.o = []; while(q.o.length < 4) q.o.push('')});
-  if(!(H.quiz.limit >= 5)) H.quiz.limit = 10;
+  if(!(H.quiz.limit >= 5)) H.quiz.limit = 7;
+  if(!H.quiz.v){if(H.quiz.limit === 10 || H.quiz.limit === 20) H.quiz.limit = 7; H.quiz.v = 2}
   if(!(H.quiz.per >= 1)) H.quiz.per = 4;
   const r = ls.get('tv-res', null); if(r && r.players) H.res = Object.assign(H.res, r);
   const s0 = ls.get('tv-S', null); if(s0) takeState(s0);

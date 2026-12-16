@@ -116,23 +116,19 @@ const JOIN_URL = 'https://ibagca871811-oss.github.io/trivia/';
 const BASE = 'trivia-tesoreria-k7q2m9xw/';
 const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
 const L = ['A','B','C','D'];
-const SAMPLE = {title:'¿Qué tanto conoces Tesorería e Impuestos?', limit:7, pause:5, per:4, v:2, qs:[
- {t:'¿Qué entidad recauda los impuestos nacionales en Colombia?', o:['DIAN','Superfinanciera','Banco de la República','Contraloría'], c:0},
- {t:'¿Cuál es la tarifa general del IVA en Colombia?', o:['16%','19%','21%','10%'], c:1},
- {t:'¿Cómo se le dice popularmente al GMF (gravamen a los movimientos financieros)?', o:['El 2x1000','El 4x1000','La retefuente','El ICA'], c:1},
- {t:'El ICA (Industria y Comercio) es un impuesto…', o:['Nacional','Departamental','Municipal','Internacional'], c:2},
- {t:'¿Qué muestra el flujo de caja?', o:['La utilidad neta del año','Las entradas y salidas de efectivo','El valor de los activos fijos','La deuda a largo plazo'], c:1},
- {t:'¿Qué entidad emite el peso colombiano?', o:['Ministerio de Hacienda','DIAN','Banco de la República','Bancolombia'], c:2},
- {t:'¿Qué significa TRM?', o:['Tasa Real Mensual','Tarifa de Retención Mínima','Tasa Representativa del Mercado','Tasa de Rendimiento Mixto'], c:2},
- {t:'¿Qué se hace en una conciliación bancaria?', o:['Pedir un crédito','Comparar el extracto del banco con la contabilidad','Abrir una cuenta nueva','Pagar la nómina'], c:1},
- {t:'¿Con qué formulario declaran renta las personas jurídicas?', o:['110','210','300','350'], c:0},
- {t:'¿Con qué formulario se declaran las retenciones en la fuente?', o:['110','300','350','490'], c:2},
- {t:'¿Qué significa UVT?', o:['Unidad de Valor Tributario','Unidad de Venta Total','Utilidad del Valor Tributado','Unidad de Valor Temporal'], c:0},
- {t:'¿Qué significa NIT?', o:['Número de Impuesto Total','Número de Identificación Tributaria','Nota de Ingreso Tributario','Nómina Interna de Trabajo'], c:1},
- {t:'¿Cuál es el apellido de quien lidera Tesorería? (ejemplo: edítala)', o:['Apellido 1','Apellido 2','Apellido 3','Apellido 4'], c:0},
- {t:'¿Quién lleva más años en el equipo de Impuestos? (ejemplo: edítala)', o:['Persona 1','Persona 2','Persona 3','Persona 4'], c:0},
- {t:'¿Quién del equipo cumple años en diciembre? (ejemplo: edítala)', o:['Persona 1','Persona 2','Persona 3','Persona 4'], c:0},
- {t:'¿Cuál es el segundo apellido de nuestro jefe? (ejemplo: edítala)', o:['Apellido 1','Apellido 2','Apellido 3','Apellido 4'], c:0}
+const SAMPLE = {title:'¿Qué tanto conoces Tesorería e Impuestos?', limit:7, pause:5, per:3, v:3, qs:[
+ {t:"¿Cuántos hijos tiene Jimmy?", o:["1", "2", "3", "No tiene"], c:2},
+ {t:"¿Quién es el hincha más apasionado de Santa Fe?", o:["Carlos", "Jimmy", "Jair", "Rubén"], c:3},
+ {t:"¿Quién vive más lejos de la oficina?", o:["Catalina", "Jair", "Yessica", "Jimmy"], c:0},
+ {t:"¿Quién entró más recientemente a GTEC?", o:["Catalina", "Carlos", "Yessica", ""], c:1},
+ {t:"¿En qué universidad estudió Catalina?", o:["Nacional", "Externado", "Los Andes", "Javeriana"], c:0},
+ {t:"¿De qué equipo de fútbol es hincha Jair?", o:["Nacional", "Envigado", "Millonarios", "Deportivo Cali"], c:2},
+ {t:"¿Quién nunca trae almuerzo a la oficina?", o:["Carlos", "Jair", "Edilberto", "Catalina"], c:0},
+ {t:"¿Quién llega más temprano a la oficina?", o:["Yessica", "Edilberto", "Carlos", "Catalina"], c:1},
+ {t:"¿Cuál es el segundo apellido de María Catalina Pedraza?", o:["Díaz", "Morales", "Carrillo", "Aguillón"], c:3},
+ {t:"¿Quién tiene Pinilla como segundo apellido?", o:["Yessica", "Carlos", "Jair", "Jimmy"], c:1},
+ {t:"¿Quién celebra primero su cumpleaños en el año?", o:["Yessica", "Jair", "Rubén", "Catalina"], c:3},
+ {t:"¿Quién tiene más antigüedad en GTEC? (sin contar compañías integradas)", o:["Rubén", "Jair", "Jimmy", "Edilberto"], c:2}
 ]};
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -262,7 +258,7 @@ function startRound(k){
 function roundBtns(){
   const n = H.res.qs.length ? nR() : Math.ceil(H.quiz.qs.length / (H.quiz.per || 4)), done = H.res.done || [];
   const nx = Array.from({length: n}, (_, k) => k + 1).find(k => !done.includes(k));
-  return `<div class="row">${Array.from({length: n}, (_, k) => k + 1).map(k => `<button type="button" class="${k === nx ? 'red' : 'alt'}" data-act="round" data-r="${k}">${done.includes(k) ? '✓ ' : ''}Ronda ${k}</button>`).join('')}</div>`;
+  return `<div class="row">${Array.from({length: n}, (_, k) => k + 1).map(k => `<button type="button" class="${k === nx ? 'red' : 'alt'}" data-act="round" data-r="${k}">${done.includes(k) ? '✓ ' : ''}${rname(k, n)}</button>`).join('')}</div>`;
 }
 const per = () => (H.res.per || 4);
 const rnd = i => Math.floor(i / per()) + 1;
@@ -292,7 +288,8 @@ function next(){
   fanfare();
 }
 const PRE = 5;
-const qlab = () => S.rounds > 1 ? `Ronda ${S.round} de ${S.rounds} · Pregunta ${S.qi + 1} de ${S.total}` : `Pregunta ${S.qi + 1} de ${S.total}`;
+const rname = (r, n) => n > 1 && r === n ? 'Ronda final' : 'Ronda ' + r;
+const qlab = () => S.rounds > 1 ? `${rname(S.round, S.rounds)} · Pregunta ${S.qi + 1} de ${S.total}` : `Pregunta ${S.qi + 1} de ${S.total}`;
 function getReady(i){
   H.lastBeep = '';
   push({phase: 'get', qi: i, round: rnd(i), rounds: nR(), total: H.res.qs.length, q: null, correct: null, counts: null, getAt: Date.now(), title: H.quiz.title});
@@ -370,16 +367,16 @@ function screenHtml(){
     return `<p class="mut" style="font-size:18px;margin:0">${qlab()}</p><h2 class="qtext" style="margin-bottom:16px">Así van las posiciones</h2>
       <div class="lead">${r.map((x, i) => `<div class="lr${i === 0 ? ' first' : ''}"><span class="lp">${i + 1}</span><span class="ln">${esc(x.name)}</span><span class="lbar"><i style="width:${Math.round(x.ok / mx * 100)}%"></i></span><span class="lk">${x.ok} ${x.ok === 1 ? 'acierto' : 'aciertos'}</span></div>`).join('') || '<p class="mut">Aún no hay respuestas.</p>'}</div>
       ${fast.length ? `<div class="panel"><strong>Más rápidos en esta pregunta:</strong> ${fast.map((x, i) => `${i + 1}. ${esc(x.n)} (${secs(x.a.ms)})`).join(' · ')}</div>` : `<div class="panel">Nadie acertó esta pregunta.</div>`}
-      <div class="row" style="margin-top:18px"><button class="red" data-act="next">${lastQ ? 'Ver el final' : endR ? 'Cerrar ronda ' + rnd(S.qi) : 'Siguiente pregunta'}</button></div>`;
+      <div class="row" style="margin-top:18px"><button class="red" data-act="next">${lastQ ? 'Ver el final' : endR ? 'Cerrar ' + rname(rnd(S.qi), S.rounds).toLowerCase() : 'Siguiente pregunta'}</button></div>`;
   }
   if(S.phase === 'round'){
     const r = ranking().slice(0, 5);
     const tb = H.showTable ? `<ol class="names" style="flex-direction:column;align-items:flex-start;list-style:decimal;padding-left:28px">${r.map(x => `<li style="font-size:20px">${esc(x.name)} · ${x.ok} ${x.ok === 1 ? 'acierto' : 'aciertos'}</li>`).join('')}</ol>` : '';
-    return `<p class="mut" style="font-size:20px;margin:0">Ronda ${S.round} de ${S.rounds}</p><h2 class="qtext">¡Terminó la ronda ${S.round}!</h2>${tb}
+    return `<p class="mut" style="font-size:20px;margin:0">${rname(S.round, S.rounds)}</p><h2 class="qtext">¡Terminó la ${rname(S.round, S.rounds).toLowerCase()}!</h2>${tb}
       <p class="mut small" style="margin:0 0 8px">Cuando quieras, empieza la siguiente ronda:</p>${roundBtns()}<div class="row" style="margin-top:12px"><button class="alt" data-act="table">${H.showTable ? 'Ocultar tabla' : 'Mostrar top 5 en pantalla'}</button></div>`;
   }
   if(S.phase === 'get'){
-    return `<div style="text-align:center;padding:30px 0"><p class="mut" style="font-size:22px;margin:0">Prepárense… ${S.qi % per() === 0 && S.rounds > 1 ? '¡Empieza la ronda ' + S.round + '!' : qlab()}</p><p class="big hot" id="gcd" style="font-size:clamp(120px,20vw,220px);margin:20px 0">${PRE}</p></div>`;
+    return `<div style="text-align:center;padding:30px 0"><p class="mut" style="font-size:22px;margin:0">Prepárense… ${S.qi % per() === 0 && S.rounds > 1 ? '¡Empieza la ' + rname(S.round, S.rounds).toLowerCase() + '!' : qlab()}</p><p class="big hot" id="gcd" style="font-size:clamp(120px,20vw,220px);margin:20px 0">${PRE}</p></div>`;
   }
   if(S.phase === 'q' || S.phase === 'reveal'){
     const rev = S.phase === 'reveal';
@@ -480,8 +477,9 @@ function startHost(){
   if(!Array.isArray(H.quiz.qs)) H.quiz.qs = [];
   H.quiz.qs.forEach(q => {if(!Array.isArray(q.o)) q.o = []; while(q.o.length < 4) q.o.push('')});
   if(!(H.quiz.limit >= 5)) H.quiz.limit = 7;
-  if(!H.quiz.v){if(H.quiz.limit === 10 || H.quiz.limit === 20) H.quiz.limit = 7; H.quiz.v = 2}
-  if(!(H.quiz.per >= 1)) H.quiz.per = 4;
+  if(!(H.quiz.v >= 3)) H.quiz = clone(SAMPLE);
+  if(!(H.quiz.per >= 1)) H.quiz.per = 3;
+  H.quiz.qs.forEach(q => {while(q.o.length < 4) q.o.push('')});
   const r = ls.get('tv-res', null); if(r && r.players) H.res = Object.assign(H.res, r);
   const s0 = ls.get('tv-S', null); if(s0) takeState(s0);
   $('#title').textContent = H.quiz.title || SAMPLE.title;
@@ -526,7 +524,7 @@ function renderPlayer(){
   } else if(S.phase === 'board'){
     h += `<p class="mut">${qlab()}</p><p class="res">¡Mira la pantalla!</p><p class="msg">Ahí están las posiciones. Prepárate para la siguiente pregunta.</p>`;
   } else if(S.phase === 'round'){
-    h += `<p class="mut">Ronda ${S.round} de ${S.rounds}</p><p class="res">¡Terminó la ronda ${S.round}!</p><p class="msg">Mira la pantalla. Ya viene la ronda ${S.round + 1}.</p>`;
+    h += `<p class="mut">${rname(S.round, S.rounds)}</p><p class="res">¡Terminó la ${rname(S.round, S.rounds).toLowerCase()}!</p><p class="msg">Mira la pantalla. Ya viene la ${rname(S.round + 1, S.rounds).toLowerCase()}.</p>`;
   } else if(S.phase === 'get'){
     h += `<div style="text-align:center"><p class="mut" style="font-size:20px">Prepárate… ${qlab()}</p><p class="big hot" id="gcd2" style="font-size:120px;margin:10px 0">${PRE}</p></div>`;
   } else if(S.phase === 'q'){

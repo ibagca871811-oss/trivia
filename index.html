@@ -40,6 +40,7 @@ a{color:var(--teal)}
 .qr img,.qr canvas{display:block;width:min(300px,70vw);height:auto}
 .url{font-size:14px;overflow-wrap:anywhere;margin:14px 0 8px}
 .names{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 22px;padding:0;list-style:none}
+.names.many{max-height:300px;overflow:auto;gap:6px}.names.many li{font-size:14px;padding:4px 10px}
 .names li{background:var(--pan);padding:7px 14px;border-radius:999px;font-weight:600;animation:pop .45s cubic-bezier(.2,1.6,.4,1)}
 @keyframes pop{from{transform:scale(.3);opacity:0}to{transform:none;opacity:1}}
 @keyframes rise{from{transform:translateY(60px);opacity:0}to{transform:none}}
@@ -349,8 +350,8 @@ function screenHtml(){
       <div><h2 style="font-size:clamp(28px,4vw,44px)">Escanea el QR y escribe tu nombre</h2>
       <p class="mut">Gana quien tenga más respuestas correctas. Si hay empate, gana quien respondió más rápido.</p>
       <p class="big">${names.length}</p><p class="mut">${names.length === 1 ? 'persona conectada' : 'personas conectadas'}</p>
-      <ul class="names">${names.map(n => `<li>${esc(n)}</li>`).join('')}</ul>
-      <p class="mut small" style="margin:0 0 8px">Elige la ronda para empezar:</p>${roundBtns()}</div></div>`;
+      <p class="mut small" style="margin:14px 0 8px">Elige la ronda para empezar:</p>${roundBtns()}
+      <ul class="names${names.length > 20 ? ' many' : ''}">${names.slice().reverse().map(n => `<li>${esc(n)}</li>`).join('')}</ul></div></div>`;
   }
   if(S.phase === 'round'){
     const r = ranking().slice(0, 5);

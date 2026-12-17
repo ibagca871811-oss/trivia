@@ -77,6 +77,8 @@ tr.top1 td{font-weight:700;background:rgba(233,168,37,.12)}
 .ln{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lbar{height:12px;background:rgba(255,255,255,.1);border-radius:999px;overflow:hidden}.lbar i{display:block;height:100%;background:linear-gradient(90deg,#0B8FAA,#E9A825);border-radius:999px}
 .lk{font-size:.85em;color:#C9D4E6;white-space:nowrap}
+.play .lr{background:var(--pan);border-color:var(--line);font-size:17px;grid-template-columns:32px minmax(0,1fr) auto}.play .lr.first{background:rgba(233,168,37,.18);border-color:#E9A825}.play .lk{color:var(--mut)}.play .lbar{display:none}.play .lp{color:#C9861A}
+.lr.me{outline:2px solid var(--teal)}
 @media(max-width:600px){.lr{grid-template-columns:32px minmax(0,1fr) auto}.lbar{display:none}}
 .pod{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:end;margin:24px 0}
 .pod div{background:var(--navy2);border:1px solid #2A3B5C;border-radius:16px 16px 0 0;padding:16px;text-align:center}.anim .pod div{animation:rise .7s cubic-bezier(.2,1.3,.4,1) both}
@@ -220,14 +222,16 @@ function ac(){try{AC = AC || new (window.AudioContext || window.webkitAudioConte
 addEventListener('pointerdown', ac, {once: true});
 function beep(f, d, w){const a = AC; if(!a) return; try{const o = a.createOscillator(), g = a.createGain(), t = a.currentTime + (w || 0); o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.25, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g).connect(a.destination); o.start(t); o.stop(t + d + .05)}catch(e){}}
 function fanfare(short){(short ? [523, 784] : [523, 659, 784, 1047]).forEach((f, i) => beep(f, short ? .18 : .35, i * .13))}
-function ranking(){
-  const r = H.res, lim = (r.limit || 20) * 1000 + 2500;
+function ranking(round){
+  const r = H.res, lim = (r.limit || 20) * 1000 + 2500, P = r.per || 4;
+  const a0 = round ? (round - 1) * P : 0, a1 = round ? Math.min(r.key.length, round * P) : r.key.length;
   return Object.entries(r.players).map(([k, p]) => {
     let ok = 0, t = 0, n = 0;
-    for(let i = 0; i < r.key.length; i++){const a = p.ans[i]; if(!a) continue; n++; if(a.c === r.key[i] && a.ms <= lim){ok++; t += a.ms}}
+    for(let i = a0; i < a1; i++){const a = p.ans[i]; if(!a) continue; n++; if(a.c === r.key[i] && a.ms <= lim){ok++; t += a.ms}}
     return {k, name: p.name, ok, t, n};
   }).sort((a, b) => b.ok - a.ok || a.t - b.t || a.name.localeCompare(b.name));
 }
+const slim = (arr, n) => arr.filter(x => x.ok).slice(0, n).map(x => ({n: x.name, ok: x.ok, t: x.t}));
 const answeredNow = () => S && S.phase === 'q' ? Object.values(H.res.players).filter(p => p.ans[S.qi]).length : 0;
 
 function openRoom(){
@@ -277,15 +281,20 @@ function reveal(){
 const NEXT = () => (H.quiz && H.quiz.pause >= 2 ? H.quiz.pause : 5);
 function next(){
   if(!S) return;
-  if(S.phase === 'reveal'){H.advDone = S.game + ':' + S.qi; push({phase: 'board', boardAt: Date.now()}); fanfare(true); return}
+  if(S.phase === 'reveal'){H.advDone = S.game + ':' + S.qi; push({phase: 'board', boardAt: Date.now(), top: slim(ranking(rnd(S.qi)), 5)}); fanfare(true); return}
+  if(S.phase === 'round' && S.final){push({phase: 'end', winners: winners()}); fanfare(); confetti(260); return}
   if(S.phase !== 'board') return;
   const r = rnd(S.qi), last = S.qi + 1 >= H.res.qs.length;
   if(!last && rnd(S.qi + 1) === r){goQ(S.qi + 1); return}
   H.res.done = [...new Set([...(H.res.done || []), r])]; saveRes();
-  H.showTable = false;
-  if(last) push({phase: 'end', q: null, correct: null, counts: null});
-  else push({phase: 'round', round: r, rounds: nR(), q: null, correct: null, counts: null});
+  H.podium = 0;
+  push({phase: 'round', round: r, rounds: nR(), final: last, q: null, correct: null, counts: null, top: null});
   fanfare();
+}
+function winners(){return Array.from({length: nR()}, (_, k) => {const w = ranking(k + 1)[0]; return {r: k + 1, n: w && w.ok ? w.name : '', ok: w ? w.ok : 0}})}
+function podHtml(r, st){
+  const need = [2, 1, 3], shown = pos => r[pos - 1] && st >= 4 - pos;
+  return `<div class="pod">${need.map(pos => shown(pos) ? `<div><span>${pos}.º lugar</span><strong>${esc(r[pos - 1].name)}</strong><small>${r[pos - 1].ok} ${r[pos - 1].ok === 1 ? 'acierto' : 'aciertos'} · ${secs(r[pos - 1].t)}</small></div>` : '<div class="ph"></div>').join('')}</div>`;
 }
 const PRE = 5;
 const rname = (r, n) => n > 1 && r === n ? 'Ronda final' : 'Ronda ' + r;
@@ -361,19 +370,20 @@ function screenHtml(){
       <ul class="names${names.length > 20 ? ' many' : ''}">${names.slice().reverse().map(n => `<li>${esc(n)}</li>`).join('')}</ul></div></div>`;
   }
   if(S.phase === 'board'){
-    const all = ranking(), r = all.slice(0, 5), mx = Math.max(1, S.qi + 1);
+    const r = ranking(rnd(S.qi)).filter(x => x.ok).slice(0, 5), mx = Math.max(1, S.qi - (rnd(S.qi) - 1) * per() + 1);
     const fast = Object.values(H.res.players).map(p => ({n: p.name, a: p.ans[S.qi]})).filter(x => x.a && x.a.c === H.res.key[S.qi]).sort((a, b) => a.a.ms - b.a.ms).slice(0, 3);
     const lastQ = S.qi + 1 >= S.total, endR = !lastQ && rnd(S.qi + 1) !== rnd(S.qi);
-    return `<p class="mut" style="font-size:18px;margin:0">${qlab()}</p><h2 class="qtext" style="margin-bottom:16px">Así van las posiciones</h2>
-      <div class="lead">${r.map((x, i) => `<div class="lr${i === 0 ? ' first' : ''}"><span class="lp">${i + 1}</span><span class="ln">${esc(x.name)}</span><span class="lbar"><i style="width:${Math.round(x.ok / mx * 100)}%"></i></span><span class="lk">${x.ok} ${x.ok === 1 ? 'acierto' : 'aciertos'}</span></div>`).join('') || '<p class="mut">Aún no hay respuestas.</p>'}</div>
+    return `<p class="mut" style="font-size:18px;margin:0">${qlab()}</p><h2 class="qtext" style="margin-bottom:16px">Así van en la ${rname(rnd(S.qi), S.rounds).toLowerCase()}</h2>
+      <div class="lead">${r.map((x, i) => `<div class="lr${i === 0 ? ' first' : ''}"><span class="lp">${i + 1}</span><span class="ln">${esc(x.name)}</span><span class="lbar"><i style="width:${Math.round(x.ok / mx * 100)}%"></i></span><span class="lk">${x.ok} ${x.ok === 1 ? 'acierto' : 'aciertos'}</span></div>`).join('') || '<p class="mut">Nadie ha acertado todavía en esta ronda.</p>'}</div>
       ${fast.length ? `<div class="panel"><strong>Más rápidos en esta pregunta:</strong> ${fast.map((x, i) => `${i + 1}. ${esc(x.n)} (${secs(x.a.ms)})`).join(' · ')}</div>` : `<div class="panel">Nadie acertó esta pregunta.</div>`}
-      <div class="row" style="margin-top:18px"><button class="red" data-act="next">${lastQ ? 'Ver el final' : endR ? 'Cerrar ' + rname(rnd(S.qi), S.rounds).toLowerCase() : 'Siguiente pregunta'}</button></div>`;
+      <div class="row" style="margin-top:18px"><button class="red" data-act="next">${lastQ || endR ? 'Ver ganador de la ' + rname(rnd(S.qi), S.rounds).toLowerCase() : 'Siguiente pregunta'}</button></div>`;
   }
   if(S.phase === 'round'){
-    const r = ranking().slice(0, 5);
-    const tb = H.showTable ? `<ol class="names" style="flex-direction:column;align-items:flex-start;list-style:decimal;padding-left:28px">${r.map(x => `<li style="font-size:20px">${esc(x.name)} · ${x.ok} ${x.ok === 1 ? 'acierto' : 'aciertos'}</li>`).join('')}</ol>` : '';
-    return `<p class="mut" style="font-size:20px;margin:0">${rname(S.round, S.rounds)}</p><h2 class="qtext">¡Terminó la ${rname(S.round, S.rounds).toLowerCase()}!</h2>${tb}
-      <p class="mut small" style="margin:0 0 8px">Cuando quieras, empieza la siguiente ronda:</p>${roundBtns()}<div class="row" style="margin-top:12px"><button class="alt" data-act="table">${H.showTable ? 'Ocultar tabla' : 'Mostrar top 5 en pantalla'}</button></div>`;
+    const r = ranking(S.round).filter(x => x.ok).slice(0, 3), st = H.podium, nm = rname(S.round, S.rounds).toLowerCase();
+    const lbl = st === 0 ? 'Revelar 3.er lugar' : st === 1 ? 'Revelar 2.º lugar' : st === 2 ? 'Revelar al ganador' : '';
+    return `<p class="mut" style="font-size:20px;margin:0">${rname(S.round, S.rounds)} terminada</p><h2 class="qtext">${st >= 3 && r[0] ? '¡Ganador de la ' + nm + ': ' + esc(r[0].name) + '!' : '¿Quién ganó la ' + nm + '?'}</h2>${st ? podHtml(r, st) : ''}
+      <div class="row" style="margin-bottom:16px">${lbl && r.length ? `<button class="red" data-act="podium">${lbl}</button>` : ''}</div>
+      ${S.final ? `<div class="row"><button class="${st >= 3 || !r.length ? 'red' : 'alt'}" data-act="next">Ver ganadores de todas las rondas</button></div>` : `<p class="mut small" style="margin:0 0 8px">Cuando quieras, empieza la siguiente ronda:</p>${roundBtns()}`}`;
   }
   if(S.phase === 'get'){
     return `<div style="text-align:center;padding:30px 0"><p class="mut" style="font-size:22px;margin:0">Prepárense… ${S.qi % per() === 0 && S.rounds > 1 ? '¡Empieza la ' + rname(S.round, S.rounds).toLowerCase() + '!' : qlab()}</p><p class="big hot" id="gcd" style="font-size:clamp(120px,20vw,220px);margin:20px 0">${PRE}</p></div>`;
@@ -394,21 +404,22 @@ function screenHtml(){
         : `<span class="mut">${answeredNow()} de ${names.length} respondieron</span><button data-act="reveal">Mostrar respuesta</button>`}</div>`;
   }
   // fin
-  const r = ranking().slice(0, 3), st = H.podium;
-  const need = [2, 1, 3]; // posición de cada columna: 2.º, 1.º, 3.º
-  const shown = pos => r[pos - 1] && st >= 4 - pos;
-  const pod = `<div class="pod">${need.map(pos => shown(pos) ? `<div><span>${pos}.º lugar</span><strong>${esc(r[pos - 1].name)}</strong><small>${r[pos - 1].ok} ${r[pos - 1].ok === 1 ? 'acierto' : 'aciertos'} · ${secs(r[pos - 1].t)}</small></div>` : '<div class="ph"></div>').join('')}</div>`;
-  const nextLbl = st === 0 ? 'Revelar 3.er lugar' : st === 1 ? 'Revelar 2.º lugar' : st === 2 ? 'Revelar al ganador' : '';
-  return `<h2 class="qtext">${st >= 3 && r[0] ? '¡Felicitaciones, ' + esc(r[0].name) + '!' : '¡Terminó la trivia! ¿Quién ganó?'}</h2>${st ? pod : ''}
-    <div class="row">${nextLbl && r.length ? `<button class="red" data-act="podium">${nextLbl}</button>` : ''}<button class="alt" data-act="tab-res">Ver todas las posiciones</button><button class="alt" data-act="open">Nueva partida</button></div>`;
+  const ws = S.winners || winners();
+  return `<h2 class="qtext">¡Terminó la trivia! Ganadores por ronda</h2>
+    <div class="lead" style="margin-bottom:20px">${ws.map(x => `<div class="lr first"><span class="lp">🏆</span><span class="ln">${esc(rname(x.r, ws.length))}</span><span class="ln" style="font-size:1.15em">${x.n ? esc(x.n) : 'Sin ganador'}</span><span class="lk">${x.ok} ${x.ok === 1 ? 'acierto' : 'aciertos'}</span></div>`).join('')}</div>
+    <div class="row"><button class="alt" data-act="tab-res">Ver todas las posiciones</button><button class="alt" data-act="open">Nueva partida</button></div>`;
 }
 function resultsHtml(){
-  const r = ranking();
-  if(!r.length) return `<div class="panel">Todavía no hay participantes en esta partida.</div>`;
-  return `<p class="mut small">Esta pestaña es solo para ti: no la proyectes si quieres guardar la sorpresa. Ranking: más aciertos primero; con empate, menor tiempo total en las respuestas correctas.</p>
-    <table class="stack"><thead><tr><th>Puesto</th><th>Nombre</th><th>Aciertos</th><th>Tiempo</th></tr></thead><tbody>
-    ${r.map((x, i) => `<tr class="${i === 0 ? 'top1' : ''}"><td class="n">${i + 1}</td><td>${esc(x.name)}</td><td class="n">${x.ok} de ${H.res.key.length || '–'}</td><td class="n">${x.ok ? secs(x.t) : '–'}</td></tr>`).join('')}
-    </tbody></table><div class="row" style="margin-top:16px"><button class="alt" data-act="copyres">Copiar resultados</button></div>`;
+  if(!Object.keys(H.res.players).length) return `<div class="panel">Todavía no hay participantes en esta partida.</div>`;
+  const n = H.res.qs.length ? nR() : 0, P = H.res.per || 4;
+  const tbl = (r, tot) => `<table class="stack"><thead><tr><th>Puesto</th><th>Nombre</th><th>Aciertos</th><th>Tiempo</th></tr></thead><tbody>
+    ${r.map((x, i) => `<tr class="${i === 0 && x.ok ? 'top1' : ''}"><td class="n">${i + 1}</td><td>${esc(x.name)}</td><td class="n">${x.ok} de ${tot}</td><td class="n">${x.ok ? secs(x.t) : '–'}</td></tr>`).join('')}</tbody></table>`;
+  if(!H.tabR || H.tabR > n) H.tabR = (H.res.done && H.res.done.length) ? Math.max(...H.res.done) : 1;
+  const k = H.tabR, tot = k === 'all' ? H.res.key.length : Math.min(P, H.res.key.length - (k - 1) * P);
+  return `<p class="mut small">Ganador de cada ronda: más aciertos en esa ronda; con empate, menor tiempo total en las correctas. Cada ronda empieza en cero.</p>
+    <div class="row" style="margin-bottom:12px">${Array.from({length: n}, (_, i) => i + 1).map(i => `<button type="button" class="${k === i ? 'red' : 'alt'}" data-act="tabr" data-r="${i}">${rname(i, n)}</button>`).join('')}<button type="button" class="${k === 'all' ? 'red' : 'alt'}" data-act="tabr" data-r="all">Total</button></div>
+    ${n ? tbl(ranking(k === 'all' ? 0 : k), tot) : '<div class="panel">El juego aún no ha empezado.</div>'}
+    <div class="row" style="margin-top:16px"><button class="alt" data-act="copyres">Copiar resultados</button></div>`;
 }
 function editorHtml(){
   const q = H.quiz;
@@ -434,17 +445,18 @@ app.addEventListener('click', e => {
   else if(a === 'round') startRound(+b.dataset.r);
   else if(a === 'reveal'){H.autoDone = S.qi; reveal()}
   else if(a === 'next') next();
+  else if(a === 'tabr'){H.tabR = b.dataset.r === 'all' ? 'all' : +b.dataset.r; renderHost()}
   else if(a === 'table'){H.showTable = !H.showTable; renderHost()}
   else if(a === 'podium'){
-    const r = ranking(); H.podium++;
+    const r = (S && S.phase === 'round' ? ranking(S.round) : ranking()).filter(x => x.ok); H.podium++;
     while(H.podium < 3 && !r[3 - H.podium]) H.podium++;
     renderHost();
-    if(H.podium >= 3){fanfare(); confetti(260)} else beep(520, .15);
+    if(H.podium >= 3){fanfare(); confetti(260); if(S && S.phase === 'round') push({top: slim(ranking(S.round), 3)})} else beep(520, .15);
   }
   else if(a === 'tab-res'){H.tab = 'resultados'; renderHost()}
   else if(a === 'copy') copy(JOIN_URL, b);
   else if(a === 'print') printQR();
-  else if(a === 'copyres') copy(ranking().map((x, k) => `${k + 1}. ${x.name} - ${x.ok} aciertos - ${x.ok ? secs(x.t) : '-'}`).join('\n'), b);
+  else if(a === 'copyres') copy(Array.from({length: H.res.qs.length ? nR() : 0}, (_, i) => rname(i + 1, nR()) + '\n' + ranking(i + 1).map((x, k) => `${k + 1}. ${x.name} - ${x.ok} aciertos - ${x.ok ? secs(x.t) : '-'}`).join('\n')).join('\n\n'), b);
   else if(a === 'add'){qs.push({t: '', o: ['', '', '', ''], c: 0}); saveQuiz(); renderHost()}
   else if(a === 'sample'){if(b.dataset.sure){H.quiz = clone(SAMPLE); saveQuiz(); renderHost()} else {b.dataset.sure = 1; b.textContent = 'Toca otra vez para confirmar (se borran tus preguntas)'}}
   else if(a === 'del'){if(b.dataset.sure){qs.splice(i, 1); saveQuiz(); renderHost()} else {b.dataset.sure = 1; b.textContent = '¿Seguro? Toca otra vez'}}
@@ -522,9 +534,17 @@ function renderPlayer(){
   } else if(S.phase === 'lobby'){
     h += `<p class="res">¡Listo, ${esc(P.name)}!</p><p class="msg">Ya estás adentro. Mira la pantalla y espera a que empiece.</p>`;
   } else if(S.phase === 'board'){
-    h += `<p class="mut">${qlab()}</p><p class="res">¡Mira la pantalla!</p><p class="msg">Ahí están las posiciones. Prepárate para la siguiente pregunta.</p>`;
+    const t = Array.isArray(S.top) ? S.top : [];
+    h += `<p class="mut">${qlab()}</p><h2 style="font-size:26px;margin:6px 0 14px">Así van en la ${rname(S.round, S.rounds).toLowerCase()}</h2>
+      <div class="lead">${t.map((x, i) => `<div class="lr${i === 0 ? ' first' : ''}${x.n === P.name ? ' me' : ''}"><span class="lp">${i + 1}</span><span class="ln">${esc(x.n)}</span><span class="lk">${x.ok | 0} ${x.ok === 1 ? 'acierto' : 'aciertos'}</span></div>`).join('') || '<p class="mut">Aún no hay aciertos.</p>'}</div>
+      <p class="msg" style="font-size:17px">Prepárate para la siguiente pregunta.</p>`;
   } else if(S.phase === 'round'){
-    h += `<p class="mut">${rname(S.round, S.rounds)}</p><p class="res">¡Terminó la ${rname(S.round, S.rounds).toLowerCase()}!</p><p class="msg">Mira la pantalla. Ya viene la ${rname(S.round + 1, S.rounds).toLowerCase()}.</p>`;
+    const t = Array.isArray(S.top) ? S.top : [], nm = rname(S.round, S.rounds).toLowerCase();
+    const ck = 'w' + S.game + ':' + S.round;
+    if(t[0] && P.cf !== ck){P.cf = ck; setTimeout(() => confetti(140), 50)}
+    h += `<p class="mut">${rname(S.round, S.rounds)} terminada</p>` + (t[0]
+      ? `<p class="res">🏆 ${esc(t[0].n)}</p><p class="msg" style="margin-top:0">¡Ganó la ${nm}!</p><div class="lead">${t.map((x, i) => `<div class="lr${i === 0 ? ' first' : ''}${x.n === P.name ? ' me' : ''}"><span class="lp">${i + 1}</span><span class="ln">${esc(x.n)}</span><span class="lk">${x.ok | 0} ${x.ok === 1 ? 'acierto' : 'aciertos'}</span></div>`).join('')}</div>`
+      : `<p class="res">¿Quién ganó?</p><p class="msg">Mira la pantalla: ya vamos a revelar al ganador de la ${nm}.</p>`);
   } else if(S.phase === 'get'){
     h += `<div style="text-align:center"><p class="mut" style="font-size:20px">Prepárate… ${qlab()}</p><p class="big hot" id="gcd2" style="font-size:120px;margin:10px 0">${PRE}</p></div>`;
   } else if(S.phase === 'q'){
@@ -540,8 +560,9 @@ function renderPlayer(){
     h += `<p class="mut">${qlab()}</p><p class="res ${ok ? 'okc' : 'bad'}">${a ? (ok ? '¡Correcto!' : 'Incorrecto') : 'No respondiste'}</p>
       <p class="msg">La respuesta era <strong>${L[S.correct]}: ${esc(S.q.o[S.correct])}</strong>${ok ? ` y respondiste en ${secs(a.ms)}.` : '.'}</p>`;
   } else {
-    const n = Object.keys(P.my.ans).length;
-    h += `<p class="res">¡Terminó!</p><p class="msg">Gracias por jugar, ${esc(P.name)}. Respondiste ${n} ${n === 1 ? 'pregunta' : 'preguntas'}. El presentador anunciará al ganador.</p>`;
+    const ws = Array.isArray(S.winners) ? S.winners : [];
+    h += `<p class="res">¡Terminó!</p><p class="msg" style="margin-top:0">Gracias por jugar, ${esc(P.name)}. Ganadores por ronda:</p>
+      <div class="lead">${ws.map(x => `<div class="lr first"><span class="lp">🏆</span><span class="ln">${esc(rname(x.r, ws.length))}: ${x.n ? esc(x.n) : 'sin ganador'}</span><span class="lk">${x.ok | 0}</span></div>`).join('')}</div>`;
   }
   h += `<p class="warn" id="pwarn" hidden>Sin conexión. Revisa el internet del celular; tus respuestas se envían apenas vuelva.</p></div>`;
   app.innerHTML = h;
